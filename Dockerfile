@@ -74,7 +74,7 @@ ENV IPEX_LLM_MIRROR=https://pytorch-extension.intel.com/release-whl/stable/xpu/c
 ENV PYTORCH_TRITON_XPU_URL=https://download.pytorch.org/whl/nightly/xpu
 ENV PYTORCH_TRITON_XPU_MIRROR=https://mirror.sjtu.edu.cn/pytorch-wheels/nightly/xpu
 RUN if [ "$USE_CHINA_MIRROR" = "true" ]; then export IPEX_LLM_URL=$IPEX_LLM_MIRROR; fi; \
-    if [ "$PYTORCH_TRITON_XPU_URL" = "true" ]; then export PYTORCH_TRITON_XPU_URL=$PYTORCH_TRITON_XPU_MIRROR; fi; \
+    if [ "$USE_CHINA_MIRROR" = "true" ]; then export PYTORCH_TRITON_XPU_URL=$PYTORCH_TRITON_XPU_MIRROR; fi; \
     pip install --pre --upgrade ipex-llm[xpu_arc]==2.2.0b20250205 --extra-index-url $IPEX_LLM_URL && \
     pip install --pre pytorch-triton-xpu==3.2.0+gite98b6fcb --index-url $PYTORCH_TRITON_XPU_URL && \
     rm -Rf /root/.cache/pip
@@ -89,7 +89,7 @@ RUN rm /root/miniconda3/lib/libstdc++.so.6 && \
 
 # Fix Intel IPEX LLM errors and warnings
 RUN apt-get update && apt-get install -y --no-install-recommends libpng16-16 libjpeg-turbo8 libaio-dev && \
-    rm -rf /var/lib/apt/lists/* && \    
+    rm -rf /var/lib/apt/lists/* && \
     pip install -U transformers && \
     pip install 'accelerate>=0.26.0'
 

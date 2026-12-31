@@ -9,12 +9,31 @@
 > 使用 [署名 4.0 国际 (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/deed.zh) 协议授权。  
 > 转载请注明来源。
 
+## 原生 PyTorch XPU 构建
+
+[Intel IPEX-LLM](https://github.com/intel/ipex-llm) 已归档。需要继续使用 IPEX 旧接口的项目可沿用原来的 `Dockerfile`。旧版依赖特定的历史 wheel，软件源可能已不再提供这些文件。下面的原生 XPU 方案采用单独的 `Dockerfile.xpu`，保留旧项目的构建入口。
+
+在 Linux x86-64 主机上构建，使用 Intel Deep Learning Essentials 2026.2.0、Python 3.11、[PyTorch XPU](https://docs.pytorch.org/docs/stable/notes/get_start_xpu.html) 2.16.0、Transformers 5.27.1 与 Accelerate 1.16.0。PyTorch 声明配套的 Triton XPU 依赖，无需另装 nightly 包。
+
+```bash
+docker build --platform linux/amd64 -f Dockerfile.xpu -t better-intel-env:xpu .
+docker run --rm better-intel-env:xpu python -c 'import torch, transformers, accelerate; print(torch.__version__, torch.version.xpu)'
+```
+
+如需使用镜像源，可传入 `--build-arg USE_CHINA_MIRROR=true` 切换 Ubuntu 和 Miniconda 下载地址。PyTorch 安装包仍从官方地址下载。CI 只验证镜像构建、包依赖、导入与 CPU 张量运算。确认宿主机驱动和设备权限后，再在有 Intel GPU 的主机上执行以下测试。
+
+```bash
+docker run --rm --device /dev/dri better-intel-env:xpu python -c 'import torch; assert torch.xpu.is_available(); print(torch.ones(2, device="xpu").sum().item())'
+```
+
+下文的安装与运行示例适用于原来的 IPEX 构建。
+
 ## 简介
 
 本项目旨在为 Intel ARC (如 A 系列、B 系列等) 以及后续 Intel GPU 提供一套**更好、更易维护**的容器环境，适配大模型推理及未来的多卡推理场景。相较官方镜像（如 `intel/oneapi`、`intel/deep-learning-essentials`），本项目：
 
 1. **升级**到更新版本的 GPU 驱动及相关组件（如 Compute Runtime、Level Zero Loader 等），支持更多新硬件特性。  
-2. **集成** Intel 维护的 PyTorch XPU 扩展（含 Triton XPU）与 IPEX LLM 最新版，便于用户快速构建大模型推理环境。  
+2. **集成** Intel 维护的 PyTorch XPU 扩展（含 Triton XPU）与 IPEX LLM，便于用户快速构建大模型推理环境。
 3. **内置** Miniconda，灵活管理 Python 依赖，可在同一镜像内并行适配多种模型及工具链。  
 4. **支持**从国内源构建镜像，可选加速下载。
 

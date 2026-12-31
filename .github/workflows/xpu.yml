@@ -1,0 +1,31 @@
+name: XPU image
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and test the native XPU image without a GPU
+        run: |
+          docker build --platform linux/amd64 -f Dockerfile.xpu -t intel-xpu:ci .
+          docker run --rm -i intel-xpu:ci python - <<'PYTHON'
+          import accelerate
+          import torch
+          import transformers
+
+          assert torch.__version__ == "2.16.0+xpu", torch.__version__
+          assert torch.version.xpu is not None
+          assert transformers.__version__ == "5.27.1"
+          assert accelerate.__version__ == "1.16.0"
+          assert torch.ones(2, device="cpu").sum().item() == 2
+          print(torch.__version__, torch.version.xpu)
+          PYTHON

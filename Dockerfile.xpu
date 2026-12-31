@@ -1,0 +1,35 @@
+FROM intel/deep-learning-essentials:2026.2.0-devel-ubuntu24.04@sha256:4b7ea1d2a1f9a786baaf8c6b11fda72fa2dc72da589d5cfc197b27db7641e358
+
+# Linux amd64. Use the GPU runtime supplied with the Intel base image.
+ARG USE_CHINA_MIRROR=false
+ARG MINICONDA_FILE=Miniconda3-py311_26.10.0-0-Linux-x86_64.sh
+ARG MINICONDA_SHA256=631f4f2545fad0ceddb59600a7c0651f68ecb53d2f38ade21b1a4dbabccff38c
+ENV PATH="/opt/xpu-python/bin:${PATH}" \
+    PYTHONUNBUFFERED=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PIP_NO_CACHE_DIR=1
+
+RUN set -eu; \
+    test "$(dpkg --print-architecture)" = amd64; \
+    conda_url=https://repo.anaconda.com/miniconda; \
+    if [ "$USE_CHINA_MIRROR" = true ]; then \
+        conda_url=https://mirrors.tuna.tsinghua.edu.cn/anaconda/miniconda; \
+        sed -i -E 's/(archive|security)\.ubuntu\.com/mirrors.tuna.tsinghua.edu.cn/g' /etc/apt/sources.list.d/ubuntu.sources; \
+    fi; \
+    apt-get update; \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        ca-certificates curl clinfo libaio1t64 libjpeg-turbo8 libpng16-16t64; \
+    rm -rf /var/lib/apt/lists/*; \
+    curl -fsSL --retry 3 "$conda_url/$MINICONDA_FILE" -o /tmp/miniconda.sh; \
+    echo "$MINICONDA_SHA256  /tmp/miniconda.sh" | sha256sum -c -; \
+    bash /tmp/miniconda.sh -b -p /opt/xpu-python; \
+    rm /tmp/miniconda.sh; \
+    conda clean -afy
+
+# Install the XPU wheel explicitly so the default PyPI torch build cannot replace it.
+RUN python -m pip install --extra-index-url https://download.pytorch.org/whl/xpu \
+        'https://download-r2.pytorch.org/whl/xpu/torch-2.16.0%2Bxpu-cp311-cp311-manylinux_2_28_x86_64.whl#sha256=e8d03fa2141fe8e52d68b63a571ea5bf975c76d8e99d3a3b742c5c83d4d530c0' && \
+    python -m pip install 'transformers==5.27.1' 'accelerate==1.16.0' && \
+    python -m pip check
+
+WORKDIR /llm
